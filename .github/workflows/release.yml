@@ -1,0 +1,86 @@
+name: Release
+
+# 署名済みの APK を作る。手順と必要な Secrets は docs/distribution.md を参照。
+#   v* タグの push : GitHub のリリースに APK を付けて公開する
+#   手動実行       : Actions の成果物に置くだけ（公開しない）
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  build:
+    name: Build signed APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Check signing settings
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYBOARD_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYBOARD_KEYSTORE_PASSWORD }}
+        run: |
+          missing=0
+          [ -n "$KEYSTORE_BASE64" ] || { echo "::error::Secrets に KEYBOARD_KEYSTORE_BASE64 がありません（docs/distribution.md）"; missing=1; }
+          [ -n "$KEYSTORE_PASSWORD" ] || { echo "::error::Secrets に KEYBOARD_KEYSTORE_PASSWORD がありません（docs/distribution.md）"; missing=1; }
+          [ "$missing" = 0 ] || exit 1
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+
+      - name: Test
+        run: ./gradlew testDebugUnitTest
+
+      - name: Build APK
+        env:
+          KEYBOARD_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          KEYBOARD_KEYSTORE_PASSWORD: ${{ secrets.KEYBOARD_KEYSTORE_PASSWORD }}
+          KEYBOARD_KEY_ALIAS: codekeyboard
+          KEYBOARD_KEY_PASSWORD: ${{ secrets.KEYBOARD_KEYSTORE_PASSWORD }}
+        run: |
+          # 最初に手元で配った版（versionCode 1）より必ず新しくする
+          export KEYBOARD_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          ./gradlew assembleRelease
+          mv app/build/outputs/apk/release/app-release.apk code-keyboard.apk
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: code-keyboard
+          path: code-keyboard.apk
+          retention-days: 14
+
+  publish:
+    name: Publish GitHub release
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Download APK
+        uses: actions/download-artifact@v7
+        with:
+          name: code-keyboard
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" code-keyboard.apk --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes

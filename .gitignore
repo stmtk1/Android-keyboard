@@ -1,0 +1,13 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+*.jks
+*.keystore
+key.properties
+*.apk
+/test-reports/
+__pycache__/
+.claude/settings.local.json
+CLAUDE.local.md

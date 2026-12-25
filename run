@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# 長い Docker のコマンドを短く打つための入り口。引数なしで一覧を表示する。
+set -euo pipefail
+cd "$(dirname "$0")"
+
+compose=(docker compose -f compose.test.yaml)
+
+case "${1:-}" in
+  check) "${compose[@]}" run --rm test ;;
+  test | lint | apk) "${compose[@]}" run --rm test "$@" ;;
+  clean) "${compose[@]}" down --volumes ;;
+  '' | help | -h | --help)
+    cat << 'EOF'
+使い方: ./run <コマンド>
+
+  check   すべて確かめる（テスト・lint・APK のビルド）
+  test    テストだけ
+  lint    lint だけ
+  apk     デバッグ版の APK を作る（test-reports/app-debug.apk）
+  clean   Docker に残した依存とビルドの途中結果を消す
+EOF
+    ;;
+  *)
+    echo "「$1」というコマンドはありません。./run で一覧が出ます。" >&2
+    exit 2
+    ;;
+esac

@@ -1,0 +1,27 @@
+# Docker だけで CI と同じ検証をするテスト環境（使い方は docs/docker-testing.md）。
+#
+# - 手元のソースは読み取り専用で渡し、コンテナ内の作業場所に写してから検証する。
+# - 依存とビルドの途中結果はボリュームに残すので、2回目以降は速い。
+
+services:
+  test:
+    image: android-keyboard-test-runner
+    # Android のビルドツールは x86_64 の Linux 用だけが配布されている
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: docker/test.Dockerfile
+    init: true
+    entrypoint: ["bash", "/src/scripts/docker/test.sh"]
+    environment:
+      GRADLE_USER_HOME: /cache/gradle
+      GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+    volumes:
+      - .:/src:ro
+      - ./test-reports:/reports
+      - workspace:/workspace
+      - gradle_cache:/cache/gradle
+
+volumes:
+  workspace:
+  gradle_cache:
