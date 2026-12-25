@@ -13,6 +13,7 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -42,7 +43,11 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     private val density = resources.displayMetrics.density
     private val handler = Handler(Looper.getMainLooper())
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        // 端末の言語によっては、「空」などの漢字が中国語の字形になるため
+        textLocale = Locale.JAPAN
+    }
     private var placed = emptyList<Placed>()
     private val touches = LinkedHashMap<Int, Touch>()
     private var bottomInset = 0

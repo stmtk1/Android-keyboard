@@ -19,8 +19,8 @@ android {
         applicationId = "io.github.stmtk1.codekeyboard"
         minSdk = 29
         targetSdk = 36
-        versionCode = env("KEYBOARD_VERSION_CODE")?.toInt() ?: 1
-        versionName = "1.0.0"
+        versionCode = env("KEYBOARD_VERSION_CODE")?.toInt() ?: 2
+        versionName = "1.0.1"
     }
 
     signingConfigs {

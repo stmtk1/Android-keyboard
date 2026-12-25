@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import java.util.Locale
 
 /** キーボードを有効にする手順、試し打ち、設定の画面 */
 class SetupActivity : Activity() {
@@ -121,6 +122,7 @@ class SetupActivity : Activity() {
     }
 
     private fun <T : View> add(v: T): T {
+        if (v is TextView) v.textLocale = Locale.JAPAN // 漢字を日本語の字形で出す
         column.addView(v, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         return v
     }
