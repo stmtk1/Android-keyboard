@@ -1,0 +1,71 @@
+name: E2E
+
+# エミュレータに入れて、ナビゲーションバーと重ならないことと、実際に入力できることを確かめる。
+# アプリかこのテストを変えて push したときと、手動で動く。
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "app/src/main/**"
+      - "scripts/e2e.py"
+      - ".github/workflows/e2e.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Type on an emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Cache Mozc dictionary
+        uses: actions/cache@v5
+        with:
+          path: .gradle/mozc
+          key: mozc-${{ hashFiles('tools/build_dict.py') }}
+
+      - name: Build APK (debug)
+        run: ./gradlew assembleDebug
+
+      # 仮想化（KVM）を使えるようにする。使わないとエミュレータが何倍も遅い。
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install Pillow
+        run: python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install --quiet pillow
+
+      # ナビゲーションバーを確かめるので、SystemUI のある default を使う（aosp_atd にはない）
+      - name: Run E2E tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          script: ${{ runner.temp }}/venv/bin/python scripts/e2e.py
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-screenshots
+          path: test-reports/e2e
+          retention-days: 7
